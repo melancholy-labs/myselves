@@ -17,6 +17,6 @@ A generated demo is a reconstruction using real API answers and existing avatar 
 
 ## Standalone source-checkout test (2026-12-10)
 
-A temporary `git clone --no-local` outside this workspace was tested with Node 24, without a sibling `playground/autorag`, private `.data`, or installed SDK. The provider-test fix was overlaid before running the complete suite: **225 passed, 1 explicitly skipped, 0 failed** (226 total). The skip is only the optional installed-provider serializer integration.
+A temporary `git clone --no-local` outside this workspace was tested with Node 24, without a sibling `playground/autorag`, private `.data`, or installed SDK. The provider-test fix was overlaid before running the complete suite: **226 passed, 1 explicitly skipped, 0 failed** (227 total). The skip is only the optional installed-provider serializer integration.
 
 In the development workspace where the provider SDK is installed, all five resident-Agent tests passed, including that serializer integration. A separate deliberate broken-provider fixture (entry point present, transitive import missing) failed with `ERR_MODULE_NOT_FOUND`, confirming that the skip does not hide a broken installation.

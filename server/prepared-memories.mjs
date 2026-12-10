@@ -20,6 +20,7 @@ export function createPreparedMemoryReader({file=defaultFile,read=readFile,inspe
   }catch(error){if(error.code==='ENOENT'||error instanceof SyntaxError)return null;throw error;}
   if(document?.schemaVersion!==1||!Array.isArray(document.facts))return null;
   const explicitYears=[...message.matchAll(/\b(20(?:1[5-9]|2[0-6]))\s*년?/g)].map(m=>Number(m[1]));
+  if(!explicitYears.length&&year!=null)explicitYears.push(Number(year));
   // A current-year reading question is narrower than a life-direction discussion.
   if(!explicitYears.length&&!isDesire&&isLearning&&/올해|올\s*한\s*해/.test(message))explicitYears.push(2026);
   const ceiling=year==null?2026:Number(year);

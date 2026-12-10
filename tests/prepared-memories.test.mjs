@@ -22,3 +22,9 @@ test('current-year learning narrows evidence but life-direction questions retain
  assert.ok(crossYear.citations.some(x=>x.id==='past'));
  assert.ok(crossYear.citations.some(x=>x.id==='old-book'));
 });
+
+test('selected current year excludes older prepared life-direction memories',async()=>{
+ const result=await reader().get({message:'내가 진짜 원하는 삶은 뭘까?',year:2026});
+ assert.deepEqual(result.citations.map(x=>x.id),['book','uncertain']);
+ assert.equal(result.interpretations.length,0);
+});
