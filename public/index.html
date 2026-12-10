@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#242b21"><title>myselves</title>
+<link rel="stylesheet" href="/styles.css"><script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="/" aria-label="myselves 홈">my<span>selves</span><i aria-hidden="true">.</i></a>
+
+  <div class="topbar-actions">
+    <button id="reset-onboarding" hidden type="button" class="quiet">소스 선택</button>
+    <button id="open-saved" type="button" class="quiet">저장한 내용</button>
+    <button id="reset" type="button" class="quiet">새 대화</button>
+  </div>
+</header>
+
+<section id="onboarding" class="onboarding" aria-label="나의 기록 불러오기">
+  <div class="onboarding-shell onboarding-panel">
+    <div class="onboarding-head">
+
+      <h1>나의 기록을 연결할게요</h1>
+      <p>지나온 기록을 모아, 나와 이야기를 시작해요.</p>
+    </div>
+    <fieldset id="source-list" class="source-list"><legend class="sr-only">기존 기록 출처 선택</legend></fieldset><p id="source-notice" role="status"></p>
+    <div id="sync-progress" class="sync-progress-wrap" hidden>
+      <div class="sync-progress-head">
+        <span id="sync-status" role="status" aria-live="polite">AutoRAG Agent 준비 중…</span>
+
+      </div>
+      <div class="sync-bar" aria-hidden="true"><i id="sync-bar-fill"></i></div>
+      <ul id="sync-log" class="sync-log"></ul>
+    </div>
+    <div class="onboarding-actions">
+      <button id="sync-start" type="button" class="primary">선택한 기록으로 시작</button>
+      <button id="sync-skip" hidden type="button" class="quiet">선택한 기존 자료 연결</button>
+    </div>
+    <p class="onboarding-note">데모에서는 준비된 기록을 연결합니다. 새 수집·동기화는 하지 않으며, 출처 선택은 실제 검색 범위를 제한하지 않습니다.</p>
+  </div>
+</section>
+
+<main id="app-main" hidden>
+<section class="presence" aria-label="과거의 나">
+  <img id="portrait" src="/api/avatar" alt="대화 상대인 나의 사진" fetchpriority="high">
+  <div id="photo-fallback" hidden>사진을 불러오지 못했어요.<br>대화는 계속할 수 있어요.</div>
+  <div class="portrait-shade"></div>
+  <div class="portrait-ring" aria-hidden="true"></div>
+
+  <div class="presence-bottom">
+
+    <div class="voice-state">
+      <span id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span id="presence-state">대기 중</span>
+    </div>
+  </div>
+</section>
+<section class="workspace" aria-label="나와의 대화">
+  <div class="conversation-head">
+    <div>
+      <h2>대화</h2>
+    </div>
+    <details class="settings">
+      <summary>대화 설정</summary>
+      <div class="settings-panel">
+        <p class="yr-note">대기 영상은 무음 배경 표정이며 답변 음성과 입 모양이 동기화되지 않습니다.</p>
+        <label for="model">응답 모델</label>
+        <select id="model"><option value="">서버 기본 모델</option></select>
+  <div class="year-row">
+    <label for="year">돌아볼 해</label>
+    <select id="year">
+      <option value="">전체 기간</option>
+      <option value="2026" selected>2026년</option>
+      <option value="2025">2025년</option>
+      <option value="2024">2024년</option>
+      <option value="2023">2023년</option>
+      <option value="2022">2022년</option>
+      <option value="2021">2021년</option>
+      <option value="2020">2020년</option>
+      <option value="2019">2019년</option>
+      <option value="2018">2018년</option>
+      <option value="2017">2017년</option>
+      <option value="2016">2016년</option>
+      <option value="2015">2015년</option>
+    </select>
+  </div>
+        <label class="check"><input type="checkbox" id="voice" checked> 답변 자동 읽기</label>
+        <label class="check"><input type="checkbox" id="voice-auto-send"> 음성 입력 후 바로 보내기</label>
+        <p id="service-status" role="status">설정 확인 중…</p>
+        <button id="status-retry" type="button" class="quiet">설정 다시 확인</button>
+      </div>
+    </details>
+  </div>
+
+  <div id="messages" class="messages" role="log" aria-label="대화 기록" aria-live="polite" aria-relevant="additions">
+    <div id="welcome" class="welcome">
+      <p class="welcome-prompt">올해 이야기부터 해볼까?</p>
+
+      <div id="suggestions" class="suggestions"></div>
+    </div>
+  </div>
+  <div id="notice" class="notice" role="status" hidden></div>
+  <div class="composer-area">
+    <form id="chat-form">
+      <label class="sr-only" for="message">나에게 건네고 싶은 말</label>
+      <textarea id="message" rows="2" maxlength="4000" placeholder="메시지 입력" required></textarea>
+      <div class="composer-bottom">
+        <span>Enter로 보내기 · Shift + Enter로 줄바꿈</span>
+        <button id="stop" type="button" class="quiet" hidden>중단</button>
+        <button id="send" type="submit" class="send" aria-label="메시지 보내기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+        </button>
+      </div>
+    </form>
+
+  </div>
+
+</section>
+</main>
+  <dialog id="saved-dialog" class="saved-dialog">
+    <div class="saved-header"><h2>목표 <span id="saved-count">0</span></h2><button id="close-saved" class="quiet" type="button">닫기</button></div>
+    <div id="saved-items"></div>
+    <form id="goal-form">
+      <label for="goal">새 목표</label>
+      <div class="goal-input">
+        <input id="goal" maxlength="300" placeholder="목표 입력" required>
+        <button type="submit">추가</button>
+      </div>
+    </form>
+    <p>이 기기의 브라우저에만 저장돼요.</p>
+  </dialog>
+</body>
+</html>

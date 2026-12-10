@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.data/
+private/
+*.sqlite*
+*.db
+logs/
+.DS_Store
+desktop/.build/
+dist/
