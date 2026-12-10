@@ -9,7 +9,21 @@ export function decodePCM16(base64){
  for(let i=0;i<samples.length;i++){let value=raw.charCodeAt(i*2)|(raw.charCodeAt(i*2+1)<<8);if(value>=32768)value-=65536;samples[i]=value/32768;}
  return samples;
 }
-export async function playPCMStream(text,{signal,onPlaying=()=>{},fetchImpl=fetch,Context=globalThis.AudioContext||globalThis.webkitAudioContext}={}){
+// Source ended means rendering finished, not that the device played its output queue.
+export function outputDrainMs(context){
+ const valid=value=>Number.isFinite(value)&&value>=0?value:0;
+ return Math.min(2000,Math.max(250,(valid(context.baseLatency)+valid(context.outputLatency))*1000+100));
+}
+export function waitForOutputDrain(context,signal){
+ signal?.throwIfAborted();
+ return new Promise((resolve,reject)=>{
+  const finish=()=>{signal?.removeEventListener('abort',abort);resolve();};
+  const timer=setTimeout(finish,outputDrainMs(context));
+  const abort=()=>{clearTimeout(timer);signal?.removeEventListener('abort',abort);reject(new DOMException('음성 중단','AbortError'));};
+  signal?.addEventListener('abort',abort,{once:true});
+ });
+}
+export async function playPCMStream(text,{signal,onPlaying=()=>{},fetchImpl=fetch,Context=globalThis.AudioContext||globalThis.webkitAudioContext,waitForDrain=waitForOutputDrain}={}){
  signal?.throwIfAborted();
  if(!Context)throw Error('이 환경은 스트리밍 음성 재생을 지원하지 않아요.');
  const chunks=speechChunks(text);if(!chunks.length)throw Error('읽을 답변이 없어요.');
@@ -48,5 +62,6 @@ export async function playPCMStream(text,{signal,onPlaying=()=>{},fetchImpl=fetc
    const abort=()=>{signal?.removeEventListener('abort',abort);reject(new DOMException('음성 중단','AbortError'));};
    if(signal?.aborted){abort();return;}signal?.addEventListener('abort',abort,{once:true});lastEnd.then(()=>{signal?.removeEventListener('abort',abort);resolve();});
   });
+  await waitForDrain(context,requestSignal);
  }finally{signal?.removeEventListener('abort',cleanup);cleanup();}
 }

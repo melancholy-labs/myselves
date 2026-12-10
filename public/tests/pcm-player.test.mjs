@@ -21,3 +21,22 @@ test('cancellation during first long segment stops the request signal and preven
 test('failure after a complete first segment does not restart audio or synthesize later segments',async()=>{
  const m=audioMock();let calls=0;await assert.rejects(playPCMStream('가'.repeat(1201),{Context:m.Context,fetchImpl:async()=>{calls++;return calls===1?response([start,chunk,{type:'end'}]):{ok:false,status:503};}}),/연결/);assert.equal(calls,2);assert.equal(m.starts.length,1);assert.equal(m.closed(),1);
 });
+
+test('device output drains after final source ends before context closes',async()=>{
+ const m=audioMock();let release,draining;const reached=new Promise(r=>draining=r);
+ const playback=playPCMStream('끝까지',{Context:m.Context,fetchImpl:async()=>response([start,chunk,{type:'end'}]),waitForDrain:async()=>{draining();await new Promise(r=>release=r);}});
+ await reached;assert.equal(m.closed(),0);release();await playback;assert.equal(m.closed(),1);
+});
+test('output drain uses device latency and cancellation remains immediate',async t=>{
+ const {outputDrainMs,waitForOutputDrain}=await import('../pcm-player.js');
+ assert.equal(outputDrainMs({}),250);assert.equal(outputDrainMs({baseLatency:.05,outputLatency:.4}),550);
+ t.mock.timers.enable({apis:['setTimeout']});
+ let done=false;const drained=waitForOutputDrain({}).then(()=>done=true);
+ t.mock.timers.tick(249);await Promise.resolve();assert.equal(done,false);t.mock.timers.tick(1);await drained;assert.equal(done,true);
+ const c=new AbortController(),waiting=waitForOutputDrain({},c.signal);c.abort();await assert.rejects(waiting,{name:'AbortError'});
+});
+test('cancel during output drain closes context without waiting for the tail',async()=>{
+ const m=audioMock(),c=new AbortController();let reached;const draining=new Promise(r=>reached=r);
+ const playback=playPCMStream('끝까지',{signal:c.signal,Context:m.Context,fetchImpl:async()=>response([start,chunk,{type:'end'}]),waitForDrain:async(context,signal)=>{reached();await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('중단','AbortError')),{once:true}));}});
+ await draining;c.abort();await assert.rejects(playback,{name:'AbortError'});assert.equal(m.closed(),1);
+});
