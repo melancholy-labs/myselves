@@ -95,4 +95,5 @@ export function installManagement({openGoals,thanks}){
  }
  for(const [section,label]of MANAGEMENT_TABS){const button=el('button',label);button.type='button';button.setAttribute('aria-haspopup','dialog');button.addEventListener('click',()=>open(section,label));nav.append(button);}
  const previous=document.querySelector('#open-saved');if(previous)previous.hidden=true;
+ return {open(section){const tab=MANAGEMENT_TABS.find(([id])=>id===section);return tab?open(...tab):Promise.resolve();}};
 }

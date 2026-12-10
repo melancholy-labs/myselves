@@ -31,7 +31,7 @@ test('abort, hidden, reduced motion and pagehide settle without hanging',async t
 test('media error and play rejection fall back to idle, invalid names never load',async t=>{
  const {player,clip,rejectNext}=setup(t);assert.equal(await player.playOnce('unknown'),false);assert.equal(clip('unknown'),undefined);
  rejectNext();const rejected=player.playOnce('applause');assert.equal(await rejected,false);assert.equal(clip('idle').classList.contains('visible'),true);
- assert.equal(await player.playOnce('applause'),false);
+ const retry=player.playOnce('applause');clip('applause').emit('ended');assert.equal(await retry,true);
 });
 test('uncompleted applause settles false after bounded nine seconds',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});const {player,clip}=setup(t);let settled=false;const done=player.playOnce('applause').then(result=>{settled=true;return result;});
@@ -39,4 +39,22 @@ test('uncompleted applause settles false after bounded nine seconds',async t=>{
 });
 test('media decode errors resolve false and restore idle',async t=>{
  const {player,clip}=setup(t);const done=player.playOnce('applause');clip('applause').emit('error');assert.equal(await done,false);assert.equal(clip('idle').classList.contains('visible'),true);assert.equal(clip('applause').paused,true);
+});
+
+test('talking is visible before WebKit play and recovers from temporary rejection',async t=>{
+ const {player,clip,rejectNext}=setup(t);
+ rejectNext();player.setExpression('talking');await Promise.resolve();await Promise.resolve();
+ const talking=clip('talking');let visibleAtPlay=false;
+ talking.play=function(){visibleAtPlay=this.classList.contains('visible');this.paused=false;queueMicrotask(()=>this.emit('playing'));return Promise.resolve();};
+ player.setExpression('talking');await Promise.resolve();
+ assert.equal(visibleAtPlay,true);assert.equal(talking.classList.contains('visible'),true);
+ player.setExpression('idle');talking.emit('playing');assert.equal(talking.paused,true);assert.equal(talking.classList.contains('visible'),false);
+});
+
+test('send gesture primes mouth-motion and applause clips without replacing idle',async t=>{
+ const {player,clip,doc}=setup(t);doc.emit('pointerdown');await Promise.resolve();
+ assert.ok(clip('talking'));assert.ok(clip('applause'));
+ assert.equal(clip('talking').paused,true);assert.equal(clip('applause').paused,true);
+ assert.equal(clip('idle').classList.contains('visible'),true);
+ player.setExpression('talking');assert.equal(clip('talking').classList.contains('visible'),true);
 });

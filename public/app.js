@@ -6,7 +6,7 @@ import { renderRecap } from './journey.js';
 import { installAvatar } from './avatar.js';
 import { watchRetrieval, createAcknowledgement } from './retrieval.js';
 import { installIdleAvatar } from './idle-avatar.js';
-import { routeMessage } from './routing.js';
+import { routeMessage, managementForMessage } from './routing.js';
 import {preparedNotice,revealPrepared} from './reveal.js';
 
 const $ = selector => document.querySelector(selector);
@@ -216,7 +216,13 @@ async function responseError(response) {
 async function speak(text,button,context={}){
   if(busy)return;acknowledgement.stop();const current=++run;controller=new AbortController();speechActive=true;setBusy(true);notice();button.disabled=true;idleAvatar?.setExpression('idle');setState('음성 준비 중');
   try{
-    await playPCMStream(text,{signal:controller.signal,onPlaying:()=>{if(current===run){setState('말하는 중',true);if(context.celebrate&&!celebratedYear&&idleAvatar?.playOnce){celebratedYear=true;void idleAvatar.playOnce('applause',{signal:controller.signal}).then(()=>{if(current===run&&speechActive)idleAvatar.setExpression('talking');});}else idleAvatar?.setExpression('talking');}}});
+    if(context.celebrate&&!celebratedYear&&idleAvatar?.playOnce){
+      setState('한 해를 돌아보며');
+      const played=await idleAvatar.playOnce('applause',{signal:controller.signal});
+      if(current!==run)return;
+      celebratedYear=played;setState('음성 준비 중');
+    }
+    await playPCMStream(text,{signal:controller.signal,onPlaying:()=>{if(current===run){setState('말하는 중',true);idleAvatar?.setExpression('talking');}}});
     if(current===run)setState('대기 중');
   }catch(error){
     if(current!==run)return;
@@ -304,7 +310,7 @@ async function submit(event) {
   const liveSearch=nextLiveSearch;nextLiveSearch=false;
 
   const route=routeMessage(message,{year:$('#year').value===''?null:Number($('#year').value),currentYear,section:activeSection});activeSection=null;
-  const {year,recapSection}=route;const requestMode=route.mode;idleAvatar?.setExpression('idle');
+  const {year,recapSection}=route;const destination=managementForMessage(message,{year,currentYear});if(destination&&!liveSearch)void management.open(destination);const requestMode=route.mode;idleAvatar?.setExpression('idle');
   if(requestMode==='thanks'){addMessage('user',message);$('#message').value='';const guidance='좋아. 누구에게 마음을 전할까? 함께했던 기록을 보고 감사 인사를 써보자.';const {el}=addMessage('assistant',guidance);const voiceButton=node('button','quiet audio-button','음성 듣기');voiceButton.type='button';voiceButton.addEventListener('click',()=>speak(guidance,voiceButton,{mode:'thanks'}));el.append(voiceButton);if($('#voice').checked)void speak(guidance,voiceButton,{mode:'thanks'});await attachThanksPanel(el);attachFollowups(el,'thanks');return;}
   const current = ++run;
   controller = new AbortController();
@@ -554,4 +560,4 @@ idleAvatar=installIdleAvatar();
 
 window.addEventListener('pagehide',()=>{sourceController?.abort();acknowledgement.stop();pendingJobs.forEach(job=>job.cancel());pendingJobs.clear();});
 
-installManagement({ask:askRecap,thanks:openThanksDraft,openGoals:()=>$('#saved-dialog').showModal()});
+const management=installManagement({ask:askRecap,thanks:openThanksDraft,openGoals:()=>$('#saved-dialog').showModal()});
