@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {access} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createResidentAgent,flashModel} from '../server/resident-autorag.mjs';
 
 test('one lazy Agent serves serial independent searches and closes once',async()=>{
@@ -35,8 +38,16 @@ test('all role models explicitly disable provider thinking independent of SDK re
  assert.deepEqual(model.samplingParams,{temperature:0.1,enable_thinking:false});
 });
 
-test('installed provider serializer sends enable_thinking:false even for decomposition minimal',async()=>{
- const {streamSimple}=await import('../../playground/autorag/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js');
+test('installed provider serializer sends enable_thinking:false even for decomposition minimal',async t=>{
+ const lab=resolve(process.env.AUTORAG_LAB_PATH||fileURLToPath(new URL('../../playground/autorag/',import.meta.url)));
+ const provider=resolve(lab,'node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js');
+ try{await access(provider);}catch(error){
+  if(error.code!=='ENOENT')throw error;
+  t.skip('Optional AutoRAG provider SDK is not installed; serializer integration was not exercised.');
+  return;
+ }
+ // An installed but broken provider must fail: do not catch import or assertion errors.
+ const {streamSimple}=await import(pathToFileURL(provider).href);
  const model=flashModel({provider:'test',api:'openai-completions',baseUrl:'http://invalid.test/v1',name:'test',input:['text'],contextWindow:131072,maxTokens:4096,cost:{input:0,output:0,cacheRead:0,cacheWrite:0}});
  for(const reasoning of [undefined,'minimal']) {
   let payload;let network=0;
