@@ -20,3 +20,13 @@ A generated demo is a reconstruction using real API answers and existing avatar 
 A temporary `git clone --no-local` outside this workspace was tested with Node 24, without a sibling `playground/autorag`, private `.data`, or installed SDK. The provider-test fix was overlaid before running the complete suite: **226 passed, 1 explicitly skipped, 0 failed** (227 total). The skip is only the optional installed-provider serializer integration.
 
 In the development workspace where the provider SDK is installed, all five resident-Agent tests passed, including that serializer integration. A separate deliberate broken-provider fixture (entry point present, transitive import missing) failed with `ERR_MODULE_NOT_FOUND`, confirming that the skip does not hide a broken installation.
+
+## Unified app and goal features
+
+The canonical source, development app and Git remote now use the single `myselves` folder. Previous copies are archived outside the workspace. The public README was preserved byte-for-byte during consolidation. Source datasets, private goals, avatar media and generated videos remain ignored under `.data`. The user-added README screenshots/GIF already committed to the public repository are preserved unchanged.
+
+- Goal evidence: five locally configured goals; only Daylines and Notion, with declaration/effort/planned/ambiguous labels. Counts are passages, not achievements. The existing completed evidence cache is reused.
+- People: gratitude prompt and recipient selection, editable email draft, explicit `mailto:` link. Native shell permits mail-app handoff only on user-activated links; no mail sending endpoint.
+- Avatar: prerecorded applause once when annual-overview speech starts, cancelable and followed by normal talking/idle behavior.
+- Brand: small SVG m mark and favicon.
+- Validation: 253 Node tests and six native Swift tests pass; build succeeds. App audio/visual and the user's configured mail handler were not manually operated.

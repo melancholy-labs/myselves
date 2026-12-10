@@ -22,11 +22,14 @@ struct ConversationWebView: NSViewRepresentable {
         let dictation: Dictation
         let base: URL
         init(base: URL) { self.base = base; self.dictation = Dictation(base: base) }
+        static func canOpenExternal(_ url: URL, userActivated: Bool) -> Bool {
+            userActivated && ["https", "http", "mailto"].contains(url.scheme?.lowercased() ?? "")
+        }
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let target = action.request.url else { decisionHandler(.cancel); return }
             let local = target.scheme == base.scheme && target.host == base.host && target.port == base.port
             decisionHandler(local ? .allow : .cancel)
-            if !local, action.navigationType == .linkActivated, ["https", "http"].contains(target.scheme ?? "") { NSWorkspace.shared.open(target) }
+            if !local, action.navigationType == .linkActivated, Self.canOpenExternal(target, userActivated: true) { NSWorkspace.shared.open(target) }
         }
     }
 }

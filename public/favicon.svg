@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>myselves</title>
+  <rect width="64" height="64" rx="14" fill="#F6F4EB"/>
+  <path fill="#242B21" d="M 9 46 L 9 21 L 15 21 L 15 25 C 17 22 20 20 24 20 C 29 20 33 22 35 26 C 37 22 41 20 45 20 C 52 20 55 25 55 32 L 55 46 L 49 46 L 49 32 C 49 28 47 26 44 26 C 40 26 37 29 37 33 L 37 46 L 31 46 L 31 32 C 31 28 29 26 25 26 C 20 26 15 29 15 33 L 15 46 Z"/>
+</svg>

@@ -1,0 +1,4 @@
+.wordmark{display:inline-flex;align-items:center;gap:10px;flex-shrink:0}
+.wordmark .brand-mark{display:block;width:32px;height:32px;flex:none}
+.wordmark .brand-name{font-weight:650;letter-spacing:-.03em}
+@media(max-width:760px){.wordmark{gap:8px}.wordmark .brand-mark{width:28px;height:28px}}

@@ -1,4 +1,5 @@
 import {installRecords} from './records.js';
+import {renderGoalCards} from './goal-cards.js';
 import {safeSource} from './stream.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const yearMonthOf=value=>/^(\d{4}-\d{2})/.exec(String(value||''))?.[1]||'';
@@ -35,8 +36,18 @@ function recordCard(item,onThanks){
  note.append(meta,el('h3',item.title||item.name||'기록'),el('p',item.context||item.summary||''));appendEvidence(note,item);if(onThanks){const button=el('button','감사 초안 만들기','archive-button');button.type='button';button.addEventListener('click',()=>onThanks(item));note.append(button);}return note;
 }
 function choice(label,options){const wrapper=el('label',label),select=el('select');for(const [value,text]of options){const option=el('option',text);option.value=value;select.append(option);}wrapper.append(select);return {wrapper,input:select};}
+export function renderPeopleThanks(items,onThanks){
+ const section=el('section',null,'people-thanks');section.append(el('p','연말에 고마웠던 사람들에게 마음을 전해볼까요?'));
+ const choose=el('button','연락할 사람 고르기','archive-button');choose.type='button';choose.setAttribute('aria-expanded','false');
+ const form=el('form',null,'people-thanks-form');form.hidden=true;const label=el('label','연락할 사람'),select=el('select');select.required=true;select.setAttribute('aria-label','연락할 사람');
+ const prompt=el('option','사람을 선택해주세요');prompt.value='';select.append(prompt);
+ const people=(items||[]).filter(item=>typeof item.id==='string'&&item.id);for(const person of people){const option=el('option',person.name||person.title||'이름 미기록');option.value=person.id;select.append(option);}label.append(select);
+ const create=el('button','이메일 초안 만들기','archive-button');create.type='submit';create.disabled=!people.length;form.append(label,create,el('small','초안을 확인한 뒤 메일 앱에서 작성할 수 있어요.'));
+ choose.disabled=!people.length||typeof onThanks!=='function';choose.addEventListener('click',()=>{form.hidden=!form.hidden;choose.setAttribute('aria-expanded',String(!form.hidden));if(!form.hidden)select.focus();});
+ form.addEventListener('submit',event=>{event.preventDefault();const person=people.find(item=>item.id===select.value);if(person&&typeof onThanks==='function')onThanks(person);});section.append(choose,form);return section;
+}
 function renderRecords(data,section,content,onThanks){
- const items=sortRecords(data.items||[],section);const months=availableMonths(items);const toolbar=el('div',null,'archive-toolbar');const searchLabel=el('label','검색'),search=el('input');search.type='search';search.placeholder=section==='people'?'이름, 함께한 이야기':'사건, 사람, 장소';searchLabel.append(search);toolbar.append(searchLabel);
+ const items=sortRecords(data.items||[],section);if(section==='people')content.append(renderPeopleThanks(items,onThanks));const months=availableMonths(items);const toolbar=el('div',null,'archive-toolbar');const searchLabel=el('label','검색'),search=el('input');search.type='search';search.placeholder=section==='people'?'이름, 함께한 이야기':'사건, 사람, 장소';searchLabel.append(search);toolbar.append(searchLabel);
  const month=choice('기간',[['','전체'],...months.map(value=>[value,monthLabel(value)])]);if(section!=='people')toolbar.append(month.wrapper);
  const categories=[...new Set(items.flatMap(item=>item.categories||[]))];const category=choice(section==='people'?'관계':'주제',section==='people'?[['','전체'],['others','친구·지인'],['family','가족']]:[['','전체'],...categories.map(c=>[c,c])]);toolbar.append(category.wrapper);
  const reset=el('button','초기화','archive-button');reset.type='button';toolbar.append(reset);
@@ -79,9 +90,9 @@ export function installManagement({openGoals,thanks}){
  async function open(section,label){
   request?.abort();request=new AbortController();const signal=request.signal;title.textContent=label;coverage.textContent='';content.replaceChildren(el('p','기록 불러오는 중…'));if(!dialog.open)dialog.showModal();
   if(section==='records'){installRecords(content,{signal,onCoverage:text=>{coverage.textContent=text;}});return;}
-  try{const response=await fetch(`/api/recap?section=${section}`,{signal});if(!response.ok)throw Error('기록을 불러오지 못했습니다.');const data=await response.json();if(signal.aborted)return;coverage.textContent=`${data.provenance?.year||2026}년의 기록${data.provenance?.cutoff?` · ${data.provenance.cutoff} 기준`:''}`;content.replaceChildren();section==='life'?renderLife(data,content):renderRecords(data,section,content,section==='people'&&typeof thanks==='function'?item=>{dialog.close();thanks(item,'카카오 메시지');}:null);}
+  try{const response=await fetch(section==='goals'?'/api/goals':`/api/recap?section=${section}`,{signal});if(!response.ok)throw Error('기록을 불러오지 못했습니다.');const data=await response.json();if(signal.aborted)return;coverage.textContent=`${data.provenance?.year||2026}년의 기록${data.provenance?.cutoff?` · ${data.provenance.cutoff} 기준`:''}`;content.replaceChildren();if(section==='goals'){coverage.textContent=`${data.year||2026}년 · Daylines·Notion`;content.append(renderGoalCards(data,{openSaved:typeof openGoals==='function'?()=>{dialog.close();openGoals();}:undefined}));return;}section==='life'?renderLife(data,content):renderRecords(data,section,content,section==='people'&&typeof thanks==='function'?item=>{dialog.close();thanks(item,'이메일');}:null);}
   catch(error){if(signal.aborted)return;content.replaceChildren(el('p',error.message));const retry=el('button','다시 시도','archive-button');retry.type='button';retry.addEventListener('click',()=>open(section,label));content.append(retry);}
  }
- for(const [section,label]of MANAGEMENT_TABS){const button=el('button',label);button.type='button';button.setAttribute('aria-haspopup','dialog');button.addEventListener('click',()=>section==='goals'?openGoals():open(section,label));nav.append(button);}
+ for(const [section,label]of MANAGEMENT_TABS){const button=el('button',label);button.type='button';button.setAttribute('aria-haspopup','dialog');button.addEventListener('click',()=>open(section,label));nav.append(button);}
  const previous=document.querySelector('#open-saved');if(previous)previous.hidden=true;
 }

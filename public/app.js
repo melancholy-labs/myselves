@@ -1,5 +1,6 @@
 import { readEvents, safeSource, normalizeSaved, boundedHistory, speechChunks, playSpeechSequence } from './stream.js';
 import { playPCMStream, speechForAnswer } from './pcm-player.js';
+import { buildMailto } from './mailto.js';
 import { installManagement } from './management.js';
 import { renderRecap } from './journey.js';
 import { installAvatar } from './avatar.js';
@@ -51,7 +52,7 @@ const modes = {
 
 let mode = 'review', history = [], controller = null, audio = null, audioUrl = null, busy = false, run = 0;
 let saved = [];
-let waitTimer = null, currentYear = 2026, speechActive = false;
+let waitTimer = null, currentYear = 2026, speechActive = false, celebratedYear = false;
 let activeSection = null, idleAvatar = null, nextLiveSearch=false;
 const LIVE_DEMO_QUESTION='2019년 3월 11일 첫 출근 때 나는 무엇을 느꼈고 무엇을 바꾸고 싶어 했어?';
 let questionVersion=0;const pendingJobs=new Set();const completedTurns=new Map();
@@ -196,7 +197,9 @@ async function openThanksDraft(person, format = '카카오 메시지') {
     const box=node('div','draft-box');let subject=null;if(draft.channel==='email'){const subjectLabel=node('label','','제목');subject=node('input','draft-subject');subject.type='text';subject.maxLength=200;subject.value=draft.subject||'';subjectLabel.append(subject);box.append(subjectLabel);}if(draft.source==='template')box.append(node('p','yr-note',draft.warning||'기본 감사 초안입니다. 내용을 확인하고 수정해 주세요.'));const label=node('label','','감사 메시지 수정');const area=node('textarea','draft-text');area.rows=8;area.value=draft.draft;label.append(area);box.append(label);
     const actions=node('div','draft-actions');const review=node('button','quiet','초안 확인');review.type='button';const preview=node('p','answer-text');preview.hidden=true;review.addEventListener('click',()=>{preview.textContent=subject?`${subject.value}\n\n${area.value}`:area.value;preview.hidden=false;});
     const copy=node('button','quiet','초안 복사');copy.type='button';copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(subject?`${subject.value}\n\n${area.value}`:area.value);notice('초안을 복사했어요. 이 앱에서 발송하지 않았어요.');}catch{area.focus();area.select();notice('텍스트를 선택했어요. 직접 복사해 주세요.');}});
-    actions.append(review,copy);box.append(actions,preview,node('p','yr-note',`${format} 형식 · 연락처 추정 없음 · 실제 발송 없음`));el.append(box);notice();scrollMessages();
+    actions.append(review,copy);
+    if(draft.channel==='email'){const recipientLabel=node('label','','받는 이메일 (모르면 비워두세요)');const recipient=node('input','draft-recipient');recipient.type='email';recipient.autocomplete='email';recipient.placeholder='name@example.com';recipientLabel.append(recipient);box.append(recipientLabel);const mail=node('a','quiet','메일 앱에서 열기');mail.href=buildMailto({subject:subject.value,body:area.value});mail.addEventListener('click',event=>{try{mail.href=buildMailto({to:recipient.value,subject:subject.value,body:area.value});notice('메일 앱의 작성 창으로 연결해요. 발송은 직접 확인해주세요.');}catch(error){event.preventDefault();notice(error.message,true);}});actions.append(mail);}
+    box.append(actions,preview,node('p','yr-note',`${format} 형식 · 연락처 추정 없음 · 실제 발송 없음`));el.append(box);notice();scrollMessages();
   }catch(error){if(current===run)notice(error.message,true);}finally{if(current===run){setBusy(false);controller=null;}}
 }
 async function loadRecap(section,parent,signal) {
@@ -213,7 +216,7 @@ async function responseError(response) {
 async function speak(text,button,context={}){
   if(busy)return;acknowledgement.stop();const current=++run;controller=new AbortController();speechActive=true;setBusy(true);notice();button.disabled=true;idleAvatar?.setExpression('idle');setState('음성 준비 중');
   try{
-    await playPCMStream(text,{signal:controller.signal,onPlaying:()=>{if(current===run){idleAvatar?.setExpression('talking');setState('말하는 중',true);}}});
+    await playPCMStream(text,{signal:controller.signal,onPlaying:()=>{if(current===run){setState('말하는 중',true);if(context.celebrate&&!celebratedYear&&idleAvatar?.playOnce){celebratedYear=true;void idleAvatar.playOnce('applause',{signal:controller.signal}).then(()=>{if(current===run&&speechActive)idleAvatar.setExpression('talking');});}else idleAvatar?.setExpression('talking');}}});
     if(current===run)setState('대기 중');
   }catch(error){
     if(current!==run)return;
@@ -364,11 +367,11 @@ async function submit(event) {
 
     const voiceButton = node('button', 'quiet audio-button', '음성 듣기');
     voiceButton.type = 'button';
-    voiceButton.addEventListener('click', () => speak(speechForAnswer(result), voiceButton,{mode:responseMode,question:message}));
+    voiceButton.addEventListener('click', () => speak(speechForAnswer(result), voiceButton,{mode:responseMode,question:message,celebrate:recapSection==='overview'}));
     reply.el.append(voiceButton);
     if(questionId===questionVersion&&!busy)setState('대기 중');
     if(questionId===questionVersion)scrollMessages();
-    if(questionId===questionVersion&&!busy&&$('#voice').checked)await speak(speechForAnswer(result),voiceButton,{mode:responseMode,question:message});
+    if(questionId===questionVersion&&!busy&&$('#voice').checked)await speak(speechForAnswer(result),voiceButton,{mode:responseMode,question:message,celebrate:recapSection==='overview'});
   }
   try {
     if(recapSection&&route.queryKind!=='aggregate'){try{recapData=await loadRecap(recapSection,reply.el,controller.signal);}catch(error){if(controller.signal.aborted)throw error;reply.el.append(node('p','yr-note',`회고 카드: ${error.message}`));}}
@@ -520,7 +523,7 @@ $('#status-retry').addEventListener('click', loadStatus);
 $('#reset').addEventListener('click', () => {
   nextLiveSearch=false;questionVersion++;pendingJobs.forEach(job=>job.cancel());pendingJobs.clear();
   stop();
-  history = [];completedTurns.clear();
+  history = [];completedTurns.clear();celebratedYear=false;
   $('#messages').querySelectorAll('.message').forEach(el => el.remove());
   $('#welcome').hidden = false;
   $('#message').value = '';

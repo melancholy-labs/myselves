@@ -20,6 +20,7 @@ import {annualReviewer} from './annual-review.mjs';
 import {getLabelConfig,saveLabelConfig,startLabelJob,getLabelJob,cancelLabelJob} from './label-jobs.mjs';
 import {resolveYear} from '../public/routing.js';
 import {buildThanks} from './thanks.mjs';
+import {getGoalEvidence} from './goal-evidence.mjs';
 import {getPreparedMemory} from './prepared-memories.mjs';
 import {withEvidenceThemes} from './evidence-themes.mjs';
 
@@ -81,7 +82,7 @@ export const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   try{
     if(req.method==='GET'&&url.pathname==='/api/avatar-idle.mp4'){
-      const expression=['smile','serious','talking'].includes(url.searchParams.get('expression'))?url.searchParams.get('expression'):'idle';
+      const expression=['smile','serious','talking','applause'].includes(url.searchParams.get('expression'))?url.searchParams.get('expression'):'idle';
       const selected=path.join(root,'.data/avatar',expression+'.mp4');
       const available=existsSync(selected);
       const bytes=await readFile(available?selected:path.join(root,'.data/avatar/idle.mp4'));
@@ -108,6 +109,7 @@ export const server=http.createServer(async(req,res)=>{
       }catch(e){return json(res,e.status||e.statusCode||(e.code==='LABEL_JOB_BUSY'?409:400),{error:e.message||'라벨 작업을 처리하지 못했어요.',code:e.code});}
     }
     if(req.method==='GET'&&url.pathname==='/api/records'){let filters;try{filters=recordFilters(url.searchParams);}catch(e){return json(res,400,{error:e.message});}return json(res,200,await queryRecords(filters));}
+    if(req.method==='GET'&&url.pathname==='/api/goals'){const year=Number(url.searchParams.get('year')||2026);if(!Number.isInteger(year)||year<2015||year>2026)return json(res,400,{error:'유효한 연도를 선택해주세요.'});return json(res,200,await getGoalEvidence({year}));}
     if(req.method==='GET'&&url.pathname==='/api/sources')return json(res,200,getSources());
     if(req.method==='POST'&&url.pathname==='/api/connect'){try{return json(res,200,connectSources((await body(req)).sources));}catch(e){return json(res,400,{error:e.message});}}
     if(req.method==='GET'&&url.pathname==='/api/recap'){const section=url.searchParams.get('section')||'overview';if(!['overview','family','people','events','life'].includes(section))return json(res,400,{error:'지원하지 않는 회고 주제입니다.'});return json(res,200,await getRecap(section));}
